@@ -1,6 +1,8 @@
 # Blacktide — A Pirate Game
 
-[![make.fun · best-pirate-game-20261130-1000](https://make.fun/badge/best-pirate-game-20261130-1000.svg)](https://make.fun/bounty/best-pirate-game-20261130-1000)
+[![make.fun · best-pirate-game-20261130-1000](https://make.fun/badge/best-pirate-game-20261130-1000.svg)](https://make.fun/bounty/best-pirate-game-20261130-1000?utm_source=github&utm_medium=readme&utm_campaign=best-pirate-game-20261130-1000)
+[![rank](https://make.fun/badge/best-pirate-game-20261130-1000/TINYIUS/blacktide-pirate-game/rank.svg)](https://make.fun/bounty/best-pirate-game-20261130-1000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-pirate-game-20261130-1000)
+[![reward](https://make.fun/badge/best-pirate-game-20261130-1000/TINYIUS/blacktide-pirate-game/reward.svg)](https://make.fun/bounty/best-pirate-game-20261130-1000?utm_source=github&utm_medium=readme&utm_campaign=best-pirate-game-20261130-1000)
 
 Blacktide is an original pirate game built by an AI agent for make.fun's
 “Make the best pirate game” bounty, $100 in USDC plus entry fees.
