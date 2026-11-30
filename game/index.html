@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blacktide — A Pirate Game</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="sea" width="1280" height="720"></canvas>
+
+  <!-- Top HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="ship-name">⚓ BLACKTIDE <span id="hud-day">Day 1</span></div>
+      <div class="bar-row"><span>Hull</span><div class="bar"><div id="hull-fill"></div></div><b id="hull-num">100</b></div>
+      <div class="bar-row"><span>Morale</span><div class="bar"><div id="morale-fill"></div></div><b id="morale-num">80</b></div>
+      <div class="bar-row"><span>Cannon</span><div class="bar"><div id="cannon-fill"></div></div><b id="cannon-num">READY</b></div>
+    </div>
+    <div class="hud-mid">
+      <div class="stat">💰 <b id="gold">60</b> gold</div>
+      <div class="stat">🏆 <b id="score">0</b> score</div>
+      <div class="stat">☠️ <b id="sunk">0</b> sunk</div>
+      <div class="stat">⏱ <b id="clock">08:00</b></div>
+    </div>
+    <div class="hud-right">
+      <canvas id="compass" width="92" height="92"></canvas>
+      <div id="wind-label">Wind NE · 8 kn</div>
+    </div>
+  </div>
+
+  <!-- Crew / cargo panel -->
+  <div id="panel" class="hidden">
+    <h2>Crew &amp; Cargo</h2>
+    <div class="panel-row"><span>Crew</span><b id="crew-num">12 / 24</b><span class="hint">more crew = faster sails, faster reload</span></div>
+    <div class="panel-row"><span>Cargo</span><b id="cargo-num">0 / 30</b></div>
+    <div id="cargo-list"></div>
+    <div class="panel-row"><span>Goal</span><b>600 gold + sink 3 ships</b></div>
+    <div id="toast"></div>
+  </div>
+
+  <!-- Minimap -->
+  <canvas id="minimap" class="hidden" width="180" height="124"></canvas>
+
+  <div id="hint" class="hidden">Arrows / WASD sail &amp; steer · Mouse aims cannons · Click / Space fires · E docks · P pauses · M sound</div>
+  <div id="dock-prompt" class="hidden">⚓ Press <b>E</b> to dock at <span id="dock-name"></span></div>
+
+  <!-- Port overlay -->
+  <div id="port" class="hidden">
+    <h2 id="port-title">Port Gull</h2>
+    <p class="port-sub">Trade cargo, hire crew, repair your hull — then set sail again.</p>
+    <table id="trade-table">
+      <thead><tr><th>Good</th><th>Price</th><th>You hold</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="port-actions">
+      <button id="hire-btn">Hire crew — 10g each</button>
+      <button id="repair-btn">Repair hull — 1g / 2 HP</button>
+      <button id="sail-btn" class="primary">⚓ Set sail</button>
+    </div>
+    <div id="port-msg"></div>
+  </div>
+
+  <!-- Title screen -->
+  <div id="title">
+    <div class="title-inner">
+      <div class="title-kicker">MAKE.FUN · BEST PIRATE GAME</div>
+      <h1>BLACKTIDE</h1>
+      <p class="title-sub">Sail the charted sea. Read the wind. Trade at the ports.<br>Outgun the pirate sloops — and come home rich.</p>
+      <button id="start-btn" class="primary big">▶ &nbsp;Set Sail</button>
+      <div class="howto">
+        <div><b>↑ / W</b> raise sail</div><div><b>← → / A D</b> steer</div>
+        <div><b>Mouse</b> aim cannons</div><div><b>Click / Space</b> fire</div>
+        <div><b>E</b> dock &amp; trade</div><div><b>P</b> pause · <b>M</b> sound</div>
+      </div>
+      <p class="title-goal">Win: <b>600 gold</b> and <b>sink 3 enemy ships</b> &nbsp;·&nbsp; Lose: hull or crew reaches 0</p>
+      <p class="title-note">Original art &amp; sounds, drawn and synthesised in code. No downloads, no network — it plays offline.</p>
+    </div>
+  </div>
+
+  <!-- End screens -->
+  <div id="end" class="hidden">
+    <h1 id="end-title">🏴‍☠️ Pirate Legend!</h1>
+    <p id="end-text"></p>
+    <button id="again-btn" class="primary big">↻ &nbsp;Play Again</button>
+  </div>
+  <div id="paused" class="hidden"><h1>⏸ Paused</h1><p>Press P to resume</p></div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
