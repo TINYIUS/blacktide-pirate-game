@@ -1,12 +1,14 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Blacktide — a pirate game entry for make.fun (Node 22, standard library only).
+// The game is this directory's game/ folder, plain static files a desktop
+// browser loads offline (game/index.html, no library and no network request),
+// and this program hands it in. It copies game/ and screenshots/ from beside
+// this file to /output and writes /output/dossier.json, the summary the judge
+// reads, with the vendored make.fun library. Blacktide: sail a charted sea
+// under a shifting wind, trade rum, sugar, spice and silk between three ports
+// (Port Gull, Turtle Cay, Coral Haven), hire crew, repair the hull, and outgun
+// enemy sloops with aimed cannon fire. Win with 600 gold and 3 ships sunk;
+// lose when hull or crew reaches zero. Screenshots in screenshots/ are real
+// renders of the game's own code (the first by name is the cover).
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -23,6 +25,12 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 mkdirSync(out, { recursive: true });
+// Blacktide's entry point: the game page must be there before anything is
+// copied, so a missing game/index.html fails here with a plain message
+// instead of producing an empty dossier for a game that cannot be played.
+if (!existsSync(join(here, 'game', 'index.html'))) {
+  throw new Error('Blacktide: game/index.html is missing — the game page must sit at game/\'s root');
+}
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
