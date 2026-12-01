@@ -35,7 +35,7 @@ let state='title'; // title | playing | paused | port | won | lost
 let time=0, day=1, clockMin=8*60, elapsed=0;
 let wind={angle:-Math.PI/4, speed:8}; // blowing toward NE
 let windTimer=0;
-let player, enemies=[], balls=[], particles=[], splashes=[];
+let player, enemies=[], balls=[], particles=[], splashes=[], barrels=[], smokes=[];
 let mouse={x:640,y:360,wx:0,wy:0,down:false};
 let keys={};
 let aimLocked=false;
@@ -51,6 +51,13 @@ function newPlayer(){
 }
 player=newPlayer();
 
+// Sun glints, drifting cloud shadows and seagulls: seeded once, so every
+// run draws the same sea. Gulls circle their home points near the ports.
+const GLINTS=[]; for(let i=0;i<46;i++)GLINTS.push({x:rand()*WORLD.w,y:rand()*WORLD.h,r:1.5+rand()*2.5,ph:rand()*TAU});
+const CLOUDS=[]; for(let i=0;i<5;i++)CLOUDS.push({x:rand()*WORLD.w,y:rand()*WORLD.h,rx:180+rand()*160,ry:60+rand()*40,sp:2+rand()*3});
+const GULLS=[]; for(let i=0;i<7;i++){const p=PORTS[i%PORTS.length]; GULLS.push({hx:p.x+(rand()-0.5)*500,hy:p.y+(rand()-0.5)*400,r:60+rand()*90,sp:0.12+rand()*0.12,ph:rand()*TAU});}
+function seedBarrels(){barrels=[]; for(let i=0;i<5;i++)barrels.push({x:200+rand()*(WORLD.w-400),y:200+rand()*(WORLD.h-400),ph:rand()*TAU});}
+seedBarrels();
 function cargoTotal(){return GOODS.reduce((s,g)=>s+(player.cargo[g.id]||0),0);}
 function cargoCap(){return 18+player.crew;}
 function cargoValue(){let v=0;for(const g of GOODS)v+=(player.cargo[g.id]||0)*g.base;return v;}
@@ -86,11 +93,20 @@ const sfx={
 };
 
 // ---------- enemies ----------
-function spawnEnemy(x,y){
+// Three kinds of foe: the common sloop, a fast black-sailed raider and a
+// slow, heavy galleon worth far more loot. Kind sets hull, speed, size.
+const ENEMY_KINDS={
+  sloop:  {hull:[40,60], speed:2.6, turn:1.4, scale:1.15, loot:[25,40], sail:'#3a3a3a'},
+  raider: {hull:[28,36], speed:3.4, turn:1.9, scale:1.0,  loot:[15,25], sail:'#1c1c22'},
+  galleon:{hull:[85,100],speed:2.0, turn:1.0, scale:1.4,  loot:[40,60], sail:'#7a1f1f'},
+};
+function pickKind(){const r=rand(); return r<0.55?'sloop':r<0.8?'raider':'galleon';}
+function spawnEnemy(x,y,kind){
+  const k=kind||pickKind(), def=ENEMY_KINDS[k];
   const e={x:x??clamp(player.x+(rand()-0.5)*900,80,WORLD.w-80),
     y:y??clamp(player.y+(rand()-0.5)*700,80,WORLD.h-80),
-    angle:rand()*TAU, speed:0, hull:40+Math.floor(rand()*20), cooldown:2+rand()*2,
-    fireTimer:3+rand()*3, wobble:rand()*TAU, id:enemies.length+1};
+    angle:rand()*TAU, speed:0, hull:def.hull[0]+Math.floor(rand()*(def.hull[1]-def.hull[0])), cooldown:2+rand()*2,
+    fireTimer:3+rand()*3, wobble:rand()*TAU, id:enemies.length+1, kind:k, scale:def.scale, smokeT:0};
   enemies.push(e); return e;
 }
 function spawnBall(x,y,angle,speed,from){
@@ -144,7 +160,10 @@ function fireCannon(){
   spawnBall(player.x+Math.cos(aim)*34,player.y+Math.sin(aim)*34,aim,420,'player');
   spawnBall(player.x+Math.cos(aim)*34,player.y+Math.sin(aim)*34,aim+(rand()-0.5)*0.08,400,'player');
   sfx.boom(); player.flash=0.12;
+  // Muzzle flash + a drifting smoke puff at the gunwale
   addParticles(player.x+Math.cos(aim)*40,player.y+Math.sin(aim)*40,6,'#ffb84d');
+  addParticles(player.x+Math.cos(aim)*44,player.y+Math.sin(aim)*44,5,'#fff2b0');
+  smokes.push({x:player.x+Math.cos(aim)*46,y:player.y+Math.sin(aim)*46,r:9,life:1.4,vx:Math.cos(aim)*14,vy:Math.sin(aim)*14-6});
 }
 function aimAngle(){
   if(aimLocked&&player.aimAngle!==undefined)return player.aimAngle;
@@ -211,7 +230,7 @@ function startGame(){
   state='playing'; updateHUD();
 }
 function restart(){
-  player=newPlayer(); enemies=[]; balls=[]; particles=[]; splashes=[];
+  player=newPlayer(); enemies=[]; balls=[]; particles=[]; splashes=[]; smokes=[]; seedBarrels();
   day=1; clockMin=8*60; elapsed=0; spawnTimer=18; wind={angle:-Math.PI/4,speed:8};
   $('end').classList.add('hidden'); $('port').classList.add('hidden'); $('paused').classList.add('hidden');
   state='playing'; updateHUD();
@@ -285,17 +304,21 @@ function update(dt){
   if(spawnTimer<=0&&enemies.length<3){spawnTimer=22+rand()*10; spawnEnemy(); toast('⚠️ Enemy sail on the horizon!'); sfx.horn();}
   for(const e of enemies){
     e.wobble+=dt;
+    const def=ENEMY_KINDS[e.kind]||ENEMY_KINDS.sloop;
     const d=dist(e.x,e.y,player.x,player.y);
     const want=Math.atan2(player.y-e.y,player.x-e.x);
-    e.angle+=clamp(angDiff(want,e.angle),-1.4*dt,1.4*dt);
-    e.speed+=(2.6-e.speed)*Math.min(1,dt*0.6);
+    e.angle+=clamp(angDiff(want,e.angle),-def.turn*dt,def.turn*dt);
+    e.speed+=(def.speed-e.speed)*Math.min(1,dt*0.6);
     e.x+=Math.cos(e.angle)*e.speed*20*dt; e.y+=Math.sin(e.angle)*e.speed*20*dt;
     e.x=clamp(e.x,40,WORLD.w-40); e.y=clamp(e.y,40,WORLD.h-40);
     e.cooldown=Math.max(0,e.cooldown-dt);
+    // A burning, low-hull foe trails smoke
+    if(e.hull<30){e.smokeT-=dt; if(e.smokeT<=0){e.smokeT=0.4; smokes.push({x:e.x,y:e.y-8,r:8,life:1.2,vx:(Math.random()-0.5)*8,vy:-14});}}
     if(d<360&&e.cooldown<=0){
       e.cooldown=2.6;
       const a=Math.atan2(player.y-e.y,player.x-e.x)+(rand()-0.5)*0.25;
       spawnBall(e.x+Math.cos(a)*30,e.y+Math.sin(a)*30,a,380,'enemy'); sfx.boom();
+      smokes.push({x:e.x+Math.cos(a)*32,y:e.y+Math.sin(a)*32,r:8,life:1.2,vx:Math.cos(a)*12,vy:Math.sin(a)*12-6});
     }
   }
 
@@ -306,13 +329,15 @@ function update(dt){
     if(!dead&&b.from==='player'){
       for(let j=enemies.length-1;j>=0;j--){
         const e=enemies[j];
-        if(dist(b.x,b.y,e.x,e.y)<30){
+        const hr=24*e.scale+8;
+        if(dist(b.x,b.y,e.x,e.y)<hr){
           e.hull-=14+Math.floor(rand()*6); dead=true; sfx.hit();
           addParticles(b.x,b.y,8,'#ffcf5c');
           if(e.hull<=0){
-            const loot=25+Math.floor(rand()*16);
+            const def=ENEMY_KINDS[e.kind]||ENEMY_KINDS.sloop;
+            const loot=def.loot[0]+Math.floor(rand()*(def.loot[1]-def.loot[0]));
             player.gold+=loot; player.score+=100; player.sunk+=1; player.morale=clamp(player.morale+6,0,100);
-            toast('☠️ Enemy sunk! +'+loot+'g loot.'); sfx.sink();
+            toast('☠️ '+(e.kind==='galleon'?'Galleon':e.kind==='raider'?'Raider':'Enemy sloop')+' sunk! +'+loot+'g loot.'); sfx.sink();
             addParticles(e.x,e.y,26,'#ff9a5c'); splashes.push({x:e.x,y:e.y,life:1});
             enemies.splice(j,1);
             if(rand()<0.5){const g=GOODS[Math.floor(rand()*GOODS.length)]; player.cargo[g.id]=(player.cargo[g.id]||0)+1;}
@@ -322,7 +347,7 @@ function update(dt){
         }
       }
     }
-    if(!dead&&b.from==='enemy'&&dist(b.x,b.y,player.x,player.y)<28){
+    if(!dead&&b.from==='enemy'&&dist(b.x,b.y,player.x,player.y)<32){
       dead=true; player.hull=clamp(player.hull-(6+Math.floor(rand()*5)),0,100);
       player.morale=clamp(player.morale-4,0,100); player.flash=0.15; sfx.hit();
       addParticles(b.x,b.y,8,'#ff6b5c');
@@ -330,6 +355,20 @@ function update(dt){
     }
     if(dead){splashes.push({x:b.x,y:b.y,life:0.5}); if(Math.random()<0.5)sfx.splash(); balls.splice(i,1);}
   }
+  // Salvage barrels: sail over one for gold, sometimes a free good
+  for(let i=barrels.length-1;i>=0;i--){
+    const b=barrels[i];
+    if(dist(player.x,player.y,b.x,b.y)<38){
+      player.gold+=5; player.score+=10;
+      let extra='';
+      if(rand()<0.5){const g=GOODS[Math.floor(rand()*GOODS.length)]; if(cargoTotal()<cargoCap()){player.cargo[g.id]=(player.cargo[g.id]||0)+1; extra=' +1 '+g.name;}}
+      toast('🛢️ Salvaged a barrel! +5g'+extra+'.'); sfx.coin();
+      addParticles(b.x,b.y,8,'#ffd97a');
+      barrels.splice(i,1);
+    }
+  }
+  if(barrels.length<5&&Math.random()<dt*0.02)barrels.push({x:200+Math.random()*(WORLD.w-400),y:200+Math.random()*(WORLD.h-400),ph:Math.random()*TAU});
+  for(let i=smokes.length-1;i>=0;i--){const s=smokes[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.r+=14*dt;s.life-=dt;if(s.life<=0)smokes.splice(i,1);}
   for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1);}
   for(let i=splashes.length-1;i>=0;i--){splashes[i].life-=dt;if(splashes[i].life<=0)splashes.splice(i,1);}
   if(toastTimer>0){toastTimer-=dt; if(toastTimer<=0)$('toast').textContent='';}
@@ -373,17 +412,66 @@ function draw(){
   ctx.clearRect(0,0,W,H);
   // Sea
   const grad=ctx.createLinearGradient(0,0,0,H);
-  grad.addColorStop(0,'#0d5a7d'); grad.addColorStop(0.5,'#0a4a68'); grad.addColorStop(1,'#083a54');
+  grad.addColorStop(0,'#0e6a8c'); grad.addColorStop(0.45,'#0a4f70'); grad.addColorStop(1,'#07395a');
   ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+  // Warm sun glow from the top-left corner of the screen
+  const sun=ctx.createRadialGradient(150,-40,10,150,-40,420);
+  sun.addColorStop(0,'rgba(255,214,120,0.30)'); sun.addColorStop(1,'rgba(255,214,120,0)');
+  ctx.fillStyle=sun; ctx.fillRect(0,0,W,H);
   ctx.save(); ctx.translate(-camX,-camY);
-  drawChart(); drawWaves(); drawIslands(); drawPorts(); drawRocks();
+  drawCloudShadows(); drawChart(); drawWaves(); drawGlints(); drawIslands(); drawPorts(); drawRocks(); drawBarrels();
   drawCannonArc();
-  drawBalls(); drawParticles();
-  for(const e of enemies)drawShip(e.x,e.y,e.angle,true,e.hull);
-  drawShip(player.x,player.y,player.angle,false,player.hull);
+  drawBalls(); drawParticles(); drawSmokes();
+  for(const e of enemies)drawShip(e.x,e.y,e.angle,true,e.hull,e.kind,e.scale);
+  drawShip(player.x,player.y,player.angle,false,player.hull,'player',1.3);
+  drawGulls();
   ctx.restore();
   drawCompass(); drawMinimap();
   if(player.flash>0){ctx.fillStyle='rgba(255,60,40,'+(player.flash*1.2)+')'; ctx.fillRect(0,0,W,H);}
+}
+function drawCloudShadows(){
+  // Big soft shadows drifting slowly across the water
+  for(const c of CLOUDS){
+    const cx=((c.x+time*c.sp)%(WORLD.w+400))-200, cy=c.y;
+    ctx.fillStyle='rgba(3,25,40,0.10)';
+    ctx.beginPath(); ctx.ellipse(cx,cy,c.rx,c.ry,0,0,TAU); ctx.fill();
+  }
+}
+function drawGlints(){
+  // Sunlight sparkling on the water
+  for(const g of GLINTS){
+    const tw=0.35+0.3*Math.sin(time*2+g.ph);
+    ctx.strokeStyle='rgba(255,240,180,'+tw.toFixed(2)+')'; ctx.lineWidth=1.4;
+    const r=g.r+Math.sin(time*2+g.ph)*1.2;
+    ctx.beginPath(); ctx.moveTo(g.x-r,g.y); ctx.lineTo(g.x+r,g.y); ctx.moveTo(g.x,g.y-r); ctx.lineTo(g.x,g.y+r); ctx.stroke();
+  }
+}
+function drawGulls(){
+  ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineWidth=2; ctx.lineCap='round';
+  for(const g of GULLS){
+    const gx=g.hx+Math.cos(time*g.sp+g.ph)*g.r, gy=g.hy+Math.sin(time*g.sp*1.7+g.ph)*g.r*0.45;
+    const flap=Math.sin(time*6+g.ph)*4;
+    ctx.beginPath(); ctx.moveTo(gx-8,gy); ctx.quadraticCurveTo(gx-3,gy-5-flap,gx,gy); ctx.quadraticCurveTo(gx+3,gy-5-flap,gx+8,gy); ctx.stroke();
+  }
+  ctx.lineCap='butt';
+}
+function drawBarrels(){
+  for(const b of barrels){
+    const bob=Math.sin(time*1.6+b.ph)*3;
+    ctx.fillStyle='#7a4a22';
+    ctx.beginPath(); ctx.ellipse(b.x,b.y+bob,11,13,0,0,TAU); ctx.fill();
+    ctx.fillStyle='#9a6232'; ctx.fillRect(b.x-11,b.y+bob-6,22,4); ctx.fillRect(b.x-11,b.y+bob+3,22,4);
+    ctx.strokeStyle='#3a2410'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.ellipse(b.x,b.y+bob,11,13,0,0,TAU); ctx.stroke();
+    ctx.fillStyle='#ffd97a'; ctx.font='bold 11px Georgia'; ctx.textAlign='center';
+    ctx.fillText('✦',b.x,b.y+bob-16); ctx.textAlign='left';
+  }
+}
+function drawSmokes(){
+  for(const s of smokes){
+    ctx.fillStyle='rgba(220,220,215,'+clamp(s.life*0.45,0,0.45).toFixed(2)+')';
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,TAU); ctx.fill();
+  }
 }
 function drawChart(){
   ctx.strokeStyle='rgba(255,255,255,0.07)'; ctx.lineWidth=1;
@@ -397,20 +485,32 @@ function drawChart(){
   ctx.fillStyle='rgba(255,255,255,0.25)'; ctx.font='italic 13px Georgia'; ctx.fillText('— charted sea · Blacktide waters —',40,40);
 }
 function drawWaves(){
-  ctx.strokeStyle='rgba(255,255,255,0.10)'; ctx.lineWidth=2;
-  for(let i=0;i<70;i++){
+  ctx.lineWidth=2;
+  for(let i=0;i<110;i++){
     const wx=((i*173)%WORLD.w), wy=((i*271)%WORLD.h);
     const ph=Math.sin(time*1.4+i)*6;
-    ctx.beginPath(); ctx.arc(wx+ph,wy,14+((i*7)%10),Math.PI*0.15,Math.PI*0.85); ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,'+(0.06+((i*13)%10)/100).toFixed(2)+')';
+    ctx.beginPath(); ctx.arc(wx+ph,wy,12+((i*7)%14),Math.PI*0.15,Math.PI*0.85); ctx.stroke();
+  }
+  // A few bright whitecaps
+  ctx.fillStyle='rgba(255,255,255,0.20)';
+  for(let i=0;i<24;i++){
+    const wx=((i*389)%WORLD.w), wy=((i*557)%WORLD.h);
+    ctx.beginPath(); ctx.ellipse(wx+Math.sin(time+i)*8,wy,10+((i*5)%8),3,0,0,TAU); ctx.fill();
   }
 }
 function drawIslands(){
   // Sandy islets under the ports are drawn by drawPorts; here two green isles
   const isles=[{x:520,y:980,r:56},{x:1950,y:820,r:64}];
   for(const s of isles){
+    // Turquoise shallows around the sand
+    ctx.fillStyle='rgba(64,199,180,0.28)'; ctx.beginPath(); ctx.arc(s.x,s.y,s.r+22,0,TAU); ctx.fill();
     ctx.fillStyle='#c9b078'; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,TAU); ctx.fill();
     ctx.fillStyle='#3f7d4a'; ctx.beginPath(); ctx.arc(s.x-8,s.y-6,s.r*0.62,0,TAU); ctx.fill();
-    drawPalm(s.x-14,s.y-10); drawPalm(s.x+16,s.y+4);
+    drawPalm(s.x-14,s.y-10); drawPalm(s.x+16,s.y+4); drawPalm(s.x+2,s.y-20);
+    // A fisherman's hut on the isle
+    ctx.fillStyle='#8a6a3f'; ctx.fillRect(s.x-26,s.y+18,20,14);
+    ctx.fillStyle='#a83c2a'; ctx.beginPath(); ctx.moveTo(s.x-28,s.y+18); ctx.lineTo(s.x-16,s.y+8); ctx.lineTo(s.x-4,s.y+18); ctx.closePath(); ctx.fill();
   }
 }
 function drawPalm(x,y){
@@ -420,10 +520,20 @@ function drawPalm(x,y){
 }
 function drawPorts(){
   for(const p of PORTS){
+    // Turquoise shallows, then sand, then green
+    ctx.fillStyle='rgba(64,199,180,0.30)'; ctx.beginPath(); ctx.arc(p.x,p.y,96,0,TAU); ctx.fill();
     ctx.fillStyle='#d9c08a'; ctx.beginPath(); ctx.arc(p.x,p.y,72,0,TAU); ctx.fill();
     ctx.fillStyle='#4a7d52'; ctx.beginPath(); ctx.arc(p.x,p.y,50,0,TAU); ctx.fill();
-    drawPalm(p.x-20,p.y-14); drawPalm(p.x+22,p.y+10);
+    drawPalm(p.x-20,p.y-14); drawPalm(p.x+22,p.y+10); drawPalm(p.x+4,p.y-24);
+    // Two harbour huts with red roofs
+    ctx.fillStyle='#8a6a3f'; ctx.fillRect(p.x-30,p.y+16,18,13); ctx.fillRect(p.x+14,p.y+22,18,13);
+    ctx.fillStyle='#a83c2a';
+    ctx.beginPath(); ctx.moveTo(p.x-32,p.y+16); ctx.lineTo(p.x-21,p.y+7); ctx.lineTo(p.x-10,p.y+16); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(p.x+12,p.y+22); ctx.lineTo(p.x+23,p.y+13); ctx.lineTo(p.x+34,p.y+22); ctx.closePath(); ctx.fill();
+    // Wooden pier reaching into the water
     ctx.fillStyle='#8a6a3f'; ctx.fillRect(p.x-8,p.y+34,64,12);
+    ctx.fillStyle='#6b4a26';
+    for(let i=0;i<5;i++)ctx.fillRect(p.x-4+i*13,p.y+34,3,12);
     ctx.fillStyle='#fff'; ctx.font='bold 15px Georgia'; ctx.textAlign='center';
     ctx.fillText('⚓ '+p.name,p.x+10,p.y-82); ctx.textAlign='left';
     ctx.strokeStyle='rgba(255,217,122,0.9)'; ctx.lineWidth=2;
@@ -441,25 +551,40 @@ function drawRocks(){
     ctx.fillStyle='#d8ecf3'; ctx.font='13px Georgia'; ctx.fillText('☠ rocks',r.x-22,r.y+r.r+16);
   }
 }
-function drawShip(x,y,angle,enemy,hull){
-  ctx.save(); ctx.translate(x,y); ctx.rotate(angle);
+function drawShip(x,y,angle,enemy,hull,kind,scale){
+  const s=scale||1;
+  const sailColor=enemy?((ENEMY_KINDS[kind]||ENEMY_KINDS.sloop).sail):'#fdf6dd';
+  ctx.save(); ctx.translate(x,y); ctx.rotate(angle); ctx.scale(s,s);
   // Wake
-  ctx.fillStyle='rgba(255,255,255,0.18)';
-  ctx.beginPath(); ctx.ellipse(-34,0,26,10,0,0,TAU); ctx.fill();
-  // Hull
+  ctx.fillStyle='rgba(255,255,255,0.20)';
+  ctx.beginPath(); ctx.ellipse(-34,0,30,11,0,0,TAU); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.12)';
+  ctx.beginPath(); ctx.ellipse(-48,0,18,7,0,0,TAU); ctx.fill();
+  // Hull with gold trim on the player's ship
   ctx.fillStyle=enemy?'#5c1f1f':'#6b4423';
   ctx.beginPath(); ctx.moveTo(34,0); ctx.quadraticCurveTo(18,16,-30,12); ctx.quadraticCurveTo(-40,0,-30,-12); ctx.quadraticCurveTo(18,-16,34,0); ctx.fill();
-  ctx.strokeStyle='#2e1c0c'; ctx.lineWidth=2; ctx.stroke();
+  ctx.strokeStyle=enemy?'#3a1212':'#c9a86a'; ctx.lineWidth=2.5; ctx.stroke();
   ctx.fillStyle=enemy?'#7a2a2a':'#8a5a2e'; ctx.fillRect(-26,-9,44,18);
+  // Deck planks
+  ctx.strokeStyle='rgba(0,0,0,0.25)'; ctx.lineWidth=1;
+  for(let i=-1;i<=1;i++){ctx.beginPath(); ctx.moveTo(-24,i*6); ctx.lineTo(16,i*6); ctx.stroke();}
   // Cannon ports
   ctx.fillStyle='#1a1a1a';
   for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(-14+i*16,11,3,0,TAU);ctx.fill();ctx.beginPath();ctx.arc(-14+i*16,-11,3,0,TAU);ctx.fill();}
-  // Mast + sails
+  // Main mast + two sails, with rigging lines
   ctx.strokeStyle='#4a2f16'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-52); ctx.stroke();
-  ctx.fillStyle=enemy?'#3a3a3a':'#fdf6dd';
+  ctx.strokeStyle='#4a2f16'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(-2,0); ctx.lineTo(-2,-38); ctx.stroke();
+  ctx.fillStyle=sailColor;
   ctx.beginPath(); ctx.moveTo(0,-52); ctx.lineTo(26,-6); ctx.lineTo(0,-6); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(0,-52); ctx.lineTo(-26,-6); ctx.lineTo(0,-6); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle=enemy?'#222':'#c9a86a'; ctx.lineWidth=1; ctx.stroke();
+  ctx.fillStyle=enemy?'rgba(0,0,0,0.25)':'rgba(201,168,106,0.55)';
+  ctx.beginPath(); ctx.moveTo(-2,-38); ctx.lineTo(16,-8); ctx.lineTo(-2,-8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-2,-38); ctx.lineTo(-20,-8); ctx.lineTo(-2,-8); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(60,35,10,0.6)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,-52); ctx.lineTo(30,10); ctx.moveTo(0,-52); ctx.lineTo(-30,10); ctx.stroke();
+  ctx.strokeStyle=enemy?'#222':'#c9a86a'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,-52); ctx.lineTo(26,-6); ctx.lineTo(0,-6); ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,-52); ctx.lineTo(-26,-6); ctx.lineTo(0,-6); ctx.closePath(); ctx.stroke();
   // Skull on the sail
   ctx.fillStyle=enemy?'#c33':'#1a1a1a';
   ctx.beginPath(); ctx.arc(0,-26,6,0,TAU); ctx.fill();
@@ -470,12 +595,14 @@ function drawShip(x,y,angle,enemy,hull){
   ctx.fillStyle=enemy?'#c0392b':'#111';
   ctx.beginPath(); ctx.moveTo(0,-66); ctx.lineTo(18,-61); ctx.lineTo(0,-56); ctx.closePath(); ctx.fill();
   ctx.restore();
-  // Hull bar above enemy ships
+  // Hull bar + label above enemy ships
   if(enemy){
-    ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(x-24,y-58,48,6);
-    ctx.fillStyle='#e74c3c'; ctx.fillRect(x-24,y-58,48*clamp(hull/60,0,1),6);
+    const maxHull=(ENEMY_KINDS[kind]||ENEMY_KINDS.sloop).hull[1];
+    const bw=48*s;
+    ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(x-bw/2,y-58*s, bw,6);
+    ctx.fillStyle=hull<30?'#e74c3c':'#ff9a5c'; ctx.fillRect(x-bw/2,y-58*s, bw*clamp(hull/maxHull,0,1),6);
     ctx.fillStyle='#fff'; ctx.font='bold 12px Georgia'; ctx.textAlign='center';
-    ctx.fillText('☠ enemy',x,y-64); ctx.textAlign='left';
+    ctx.fillText(kind==='galleon'?'☠ galleon':kind==='raider'?'☠ raider':'☠ enemy',x,y-64*s); ctx.textAlign='left';
   }
 }
 function drawCannonArc(){
@@ -483,15 +610,18 @@ function drawCannonArc(){
   const aim=aimAngle(), range=270;
   ctx.save(); ctx.translate(player.x,player.y);
   // Arc sector on the water
-  ctx.fillStyle='rgba(255,184,77,0.20)';
+  ctx.fillStyle='rgba(255,184,77,0.28)';
   ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,range,aim-0.32,aim+0.32); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle='rgba(255,184,77,0.85)'; ctx.lineWidth=2;
+  ctx.strokeStyle='rgba(255,200,110,0.95)'; ctx.lineWidth=2.5;
   ctx.beginPath(); ctx.arc(0,0,range,aim-0.32,aim+0.32); ctx.stroke();
+  // Inner range ring
+  ctx.strokeStyle='rgba(255,200,110,0.45)'; ctx.lineWidth=1.5; ctx.setLineDash([4,7]);
+  ctx.beginPath(); ctx.arc(0,0,range*0.6,aim-0.32,aim+0.32); ctx.stroke(); ctx.setLineDash([]);
   ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(aim-0.32)*range,Math.sin(aim-0.32)*range);
   ctx.moveTo(0,0); ctx.lineTo(Math.cos(aim+0.32)*range,Math.sin(aim+0.32)*range); ctx.stroke();
   // Dotted trajectory
   ctx.fillStyle='#ffd97a';
-  for(let d=50;d<=range;d+=28){ctx.beginPath();ctx.arc(Math.cos(aim)*d,Math.sin(aim)*d,3.2,0,TAU);ctx.fill();}
+  for(let d=50;d<=range;d+=28){ctx.beginPath();ctx.arc(Math.cos(aim)*d,Math.sin(aim)*d,3.6,0,TAU);ctx.fill();}
   // Range label
   ctx.fillStyle='#ffd97a'; ctx.font='bold 13px Georgia';
   ctx.save(); ctx.rotate(aim); ctx.fillText('CANNON  ·  '+Math.round(range)+' yd',range*0.42,-10); ctx.restore();
@@ -545,25 +675,34 @@ function stageShot(name){
   if(name==='title')return;
   startGame();
   if(name==='sail'){
-    player.x=1300; player.y=900; player.angle=-0.7; player.sail=3; player.speed=5;
-    spawnEnemy(1650,620); aimLocked=true; player.aimAngle=Math.atan2(620-player.y,1650-player.x);
+    // Off Turtle Cay: the port top-right, a palm isle below, an enemy ahead
+    player.x=1900; player.y=700; player.angle=-0.7; player.sail=3; player.speed=5;
+    spawnEnemy(2250,500); aimLocked=true; player.aimAngle=Math.atan2(500-player.y,2250-player.x);
+    barrels.push({x:2050,y:850,ph:0}); barrels.push({x:1700,y:900,ph:3});
+    toast('Fair wind — Turtle Cay abeam, an enemy sail ahead.');
   }else if(name==='battle'){
-    player.x=760; player.y=760; player.angle=-0.6; player.sail=3; player.speed=5.2; player.cooldown=0;
-    const e=spawnEnemy(1080,520); e.hull=48;
-    aimLocked=true; player.aimAngle=Math.atan2(e.y-player.y,e.x-player.x);
+    // Fought off Port Gull: the harbour, its palms and a rock all in frame
+    player.x=520; player.y=520; player.angle=-0.6; player.sail=3; player.speed=5.2; player.cooldown=0;
+    const g=spawnEnemy(860,360,'galleon'); g.hull=25;
+    const e=spawnEnemy(1000,640,'sloop'); e.hull=48;
+    aimLocked=true; player.aimAngle=Math.atan2(g.y-player.y,g.x-player.x);
     spawnBall(player.x+Math.cos(player.aimAngle)*120,player.y+Math.sin(player.aimAngle)*120,player.aimAngle,420,'player');
     spawnBall(player.x+Math.cos(player.aimAngle)*180,player.y+Math.sin(player.aimAngle)*180,player.aimAngle,420,'player');
-    addParticles(1020,560,10,'#ffb84d');
-    toast('⚠️ Enemy closing — aim with the mouse, fire with Space / click.');
+    smokes.push({x:player.x+Math.cos(player.aimAngle)*46,y:player.y+Math.sin(player.aimAngle)*46,r:10,life:1.4,vx:10,vy:-6});
+    smokes.push({x:g.x,y:g.y-10,r:9,life:1.3,vx:-4,vy:-12});
+    addParticles(820,400,10,'#ffb84d');
+    barrels.push({x:760,y:700,ph:1});
+    toast('⚠️ Galleon ahead — aim with the mouse, fire with Space / click.');
   }else if(name==='port'){
-    player.x=PORTS[0].x+40; player.y=PORTS[0].y+60; player.angle=0.4; player.sail=0; player.speed=0;
+    player.x=340; player.y=380; player.angle=0.4; player.sail=0; player.speed=0;
     player.gold=214; player.cargo={rum:4,sugar:6,spice:2,silk:1};
-    spawnEnemy(1900,500);
+    spawnEnemy(1050,600);
+    barrels.push({x:700,y:650,ph:2});
     dockedPort=PORTS[0]; state='port'; renderPort(); $('port').classList.remove('hidden');
     $('port-msg').textContent='Welcome to Port Gull — rum is cheap here, spice sells well in Turtle Cay.';
   }else if(name==='chase'){
     player.x=1200; player.y=900; player.angle=-1.1; player.sail=3; player.speed=5.5;
-    spawnEnemy(1500,640); spawnEnemy(950,620);
+    spawnEnemy(1500,640,'raider'); spawnEnemy(950,620,'sloop');
     aimLocked=true; player.aimAngle=Math.atan2(640-player.y,1500-player.x);
   }
   updateHUD();
