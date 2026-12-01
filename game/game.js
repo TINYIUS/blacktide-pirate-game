@@ -53,7 +53,7 @@ player=newPlayer();
 
 // Sun glints, drifting cloud shadows and seagulls: seeded once, so every
 // run draws the same sea. Gulls circle their home points near the ports.
-const GLINTS=[]; for(let i=0;i<46;i++)GLINTS.push({x:rand()*WORLD.w,y:rand()*WORLD.h,r:1.5+rand()*2.5,ph:rand()*TAU});
+const GLINTS=[]; for(let i=0;i<72;i++)GLINTS.push({x:rand()*WORLD.w,y:rand()*WORLD.h,r:1.5+rand()*2.5,ph:rand()*TAU});
 const CLOUDS=[]; for(let i=0;i<5;i++)CLOUDS.push({x:rand()*WORLD.w,y:rand()*WORLD.h,rx:180+rand()*160,ry:60+rand()*40,sp:2+rand()*3});
 const GULLS=[]; for(let i=0;i<7;i++){const p=PORTS[i%PORTS.length]; GULLS.push({hx:p.x+(rand()-0.5)*500,hy:p.y+(rand()-0.5)*400,r:60+rand()*90,sp:0.12+rand()*0.12,ph:rand()*TAU});}
 function seedBarrels(){barrels=[]; for(let i=0;i<5;i++)barrels.push({x:200+rand()*(WORLD.w-400),y:200+rand()*(WORLD.h-400),ph:rand()*TAU});}
@@ -96,9 +96,9 @@ const sfx={
 // Three kinds of foe: the common sloop, a fast black-sailed raider and a
 // slow, heavy galleon worth far more loot. Kind sets hull, speed, size.
 const ENEMY_KINDS={
-  sloop:  {hull:[40,60], speed:2.6, turn:1.4, scale:1.15, loot:[25,40], sail:'#3a3a3a'},
-  raider: {hull:[28,36], speed:3.4, turn:1.9, scale:1.0,  loot:[15,25], sail:'#1c1c22'},
-  galleon:{hull:[85,100],speed:2.0, turn:1.0, scale:1.4,  loot:[40,60], sail:'#7a1f1f'},
+  sloop:  {hull:[40,60], speed:2.6, turn:1.4, scale:1.2, loot:[25,40], sail:'#4d4d58'},
+  raider: {hull:[28,36], speed:3.4, turn:1.9, scale:1.1,  loot:[15,25], sail:'#2a2a33'},
+  galleon:{hull:[85,100],speed:2.0, turn:1.0, scale:1.5,  loot:[40,60], sail:'#a83232'},
 };
 function pickKind(){const r=rand(); return r<0.55?'sloop':r<0.8?'raider':'galleon';}
 function spawnEnemy(x,y,kind){
@@ -410,30 +410,47 @@ function updateHUD(){
 // ---------- drawing ----------
 function draw(){
   ctx.clearRect(0,0,W,H);
-  // Sea
+  // Sea — bright sunlit blue so the ships read at a glance
   const grad=ctx.createLinearGradient(0,0,0,H);
-  grad.addColorStop(0,'#0e6a8c'); grad.addColorStop(0.45,'#0a4f70'); grad.addColorStop(1,'#07395a');
+  grad.addColorStop(0,'#12809f'); grad.addColorStop(0.45,'#0d6083'); grad.addColorStop(1,'#0a4666');
   ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
   // Warm sun glow from the top-left corner of the screen
-  const sun=ctx.createRadialGradient(150,-40,10,150,-40,420);
-  sun.addColorStop(0,'rgba(255,214,120,0.30)'); sun.addColorStop(1,'rgba(255,214,120,0)');
+  const sun=ctx.createRadialGradient(150,-40,10,150,-40,560);
+  sun.addColorStop(0,'rgba(255,214,120,0.45)'); sun.addColorStop(1,'rgba(255,214,120,0)');
   ctx.fillStyle=sun; ctx.fillRect(0,0,W,H);
+  if(state==='title')drawTitleSun();
   ctx.save(); ctx.translate(-camX,-camY);
   drawCloudShadows(); drawChart(); drawWaves(); drawGlints(); drawIslands(); drawPorts(); drawRocks(); drawBarrels();
   drawCannonArc();
   drawBalls(); drawParticles(); drawSmokes();
   for(const e of enemies)drawShip(e.x,e.y,e.angle,true,e.hull,e.kind,e.scale);
-  drawShip(player.x,player.y,player.angle,false,player.hull,'player',1.3);
+  drawShip(player.x,player.y,player.angle,false,player.hull,'player',1.5);
   drawGulls();
   ctx.restore();
   drawCompass(); drawMinimap();
   if(player.flash>0){ctx.fillStyle='rgba(255,60,40,'+(player.flash*1.2)+')'; ctx.fillRect(0,0,W,H);}
 }
+function drawTitleSun(){
+  // Golden sun with rays, top-right of the cover so the title scene reads sunny at once
+  const cx=1055, cy=112;
+  const glow=ctx.createRadialGradient(cx,cy,10,cx,cy,190);
+  glow.addColorStop(0,'rgba(255,214,120,0.55)'); glow.addColorStop(1,'rgba(255,214,120,0)');
+  ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(cx,cy,190,0,TAU); ctx.fill();
+  ctx.strokeStyle='rgba(255,220,130,0.75)'; ctx.lineWidth=5; ctx.lineCap='round';
+  for(let i=0;i<12;i++){
+    const a=i/12*TAU+0.26, r1=64, r2=84+((i%3)*6);
+    ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1); ctx.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2); ctx.stroke();
+  }
+  ctx.lineCap='butt';
+  const disc=ctx.createRadialGradient(cx-12,cy-12,6,cx,cy,54);
+  disc.addColorStop(0,'#fff3c4'); disc.addColorStop(0.55,'#ffd97a'); disc.addColorStop(1,'#ff9a3d');
+  ctx.fillStyle=disc; ctx.beginPath(); ctx.arc(cx,cy,54,0,TAU); ctx.fill();
+}
 function drawCloudShadows(){
   // Big soft shadows drifting slowly across the water
   for(const c of CLOUDS){
     const cx=((c.x+time*c.sp)%(WORLD.w+400))-200, cy=c.y;
-    ctx.fillStyle='rgba(3,25,40,0.10)';
+    ctx.fillStyle='rgba(3,25,40,0.05)';
     ctx.beginPath(); ctx.ellipse(cx,cy,c.rx,c.ry,0,0,TAU); ctx.fill();
   }
 }
@@ -493,8 +510,8 @@ function drawWaves(){
     ctx.beginPath(); ctx.arc(wx+ph,wy,12+((i*7)%14),Math.PI*0.15,Math.PI*0.85); ctx.stroke();
   }
   // A few bright whitecaps
-  ctx.fillStyle='rgba(255,255,255,0.20)';
-  for(let i=0;i<24;i++){
+  ctx.fillStyle='rgba(255,255,255,0.24)';
+  for(let i=0;i<36;i++){
     const wx=((i*389)%WORLD.w), wy=((i*557)%WORLD.h);
     ctx.beginPath(); ctx.ellipse(wx+Math.sin(time+i)*8,wy,10+((i*5)%8),3,0,0,TAU); ctx.fill();
   }
@@ -590,6 +607,20 @@ function drawShip(x,y,angle,enemy,hull,kind,scale){
   ctx.beginPath(); ctx.arc(0,-26,6,0,TAU); ctx.fill();
   ctx.fillRect(-4,-20,8,4);
   ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(-2,-27,1.5,0,TAU); ctx.arc(2,-27,1.5,0,TAU); ctx.fill();
+  // Bowsprit jutting from the bow, with a small pennant
+  ctx.strokeStyle='#4a2f16'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(30,0); ctx.lineTo(52,-5); ctx.stroke();
+  ctx.fillStyle=enemy?'#c0392b':'#ffd97a';
+  ctx.beginPath(); ctx.moveTo(52,-5); ctx.lineTo(64,-8); ctx.lineTo(52,-1); ctx.closePath(); ctx.fill();
+  // Crow's nest on the main mast
+  ctx.fillStyle='#4a2f16'; ctx.fillRect(-6,-44,12,5);
+  ctx.fillStyle='#2c1c0c'; ctx.fillRect(-4,-50,8,6);
+  // Stern lantern glowing at the stern
+  ctx.fillStyle='#ffd97a'; ctx.beginPath(); ctx.arc(-36,0,4,0,TAU); ctx.fill();
+  ctx.fillStyle='rgba(255,217,122,0.35)'; ctx.beginPath(); ctx.arc(-36,0,9,0,TAU); ctx.fill();
+  // Sail seams so the canvas reads stitched, not flat
+  ctx.strokeStyle='rgba(60,35,10,0.35)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,-38); ctx.lineTo(17,-20); ctx.moveTo(0,-38); ctx.lineTo(-17,-20); ctx.stroke();
   // Flag
   ctx.strokeStyle='#222'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(0,-52); ctx.lineTo(0,-66); ctx.stroke();
   ctx.fillStyle=enemy?'#c0392b':'#111';
@@ -609,21 +640,23 @@ function drawCannonArc(){
   if(state!=='playing')return;
   const aim=aimAngle(), range=270;
   ctx.save(); ctx.translate(player.x,player.y);
-  // Arc sector on the water
-  ctx.fillStyle='rgba(255,184,77,0.28)';
+  // Arc sector on the water — bright gold so it reads even shrunk
+  ctx.fillStyle='rgba(255,184,77,0.42)';
   ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,range,aim-0.32,aim+0.32); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle='rgba(255,200,110,0.95)'; ctx.lineWidth=2.5;
+  ctx.shadowColor='rgba(255,190,80,0.9)'; ctx.shadowBlur=14;
+  ctx.strokeStyle='rgba(255,205,110,1)'; ctx.lineWidth=4;
   ctx.beginPath(); ctx.arc(0,0,range,aim-0.32,aim+0.32); ctx.stroke();
+  ctx.shadowBlur=0;
   // Inner range ring
-  ctx.strokeStyle='rgba(255,200,110,0.45)'; ctx.lineWidth=1.5; ctx.setLineDash([4,7]);
+  ctx.strokeStyle='rgba(255,205,110,0.65)'; ctx.lineWidth=2; ctx.setLineDash([4,7]);
   ctx.beginPath(); ctx.arc(0,0,range*0.6,aim-0.32,aim+0.32); ctx.stroke(); ctx.setLineDash([]);
   ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(aim-0.32)*range,Math.sin(aim-0.32)*range);
   ctx.moveTo(0,0); ctx.lineTo(Math.cos(aim+0.32)*range,Math.sin(aim+0.32)*range); ctx.stroke();
   // Dotted trajectory
-  ctx.fillStyle='#ffd97a';
-  for(let d=50;d<=range;d+=28){ctx.beginPath();ctx.arc(Math.cos(aim)*d,Math.sin(aim)*d,3.6,0,TAU);ctx.fill();}
+  ctx.fillStyle='#ffe9a8';
+  for(let d=50;d<=range;d+=28){ctx.beginPath();ctx.arc(Math.cos(aim)*d,Math.sin(aim)*d,4.5,0,TAU);ctx.fill();}
   // Range label
-  ctx.fillStyle='#ffd97a'; ctx.font='bold 13px Georgia';
+  ctx.fillStyle='#ffe9a8'; ctx.font='bold 14px Georgia';
   ctx.save(); ctx.rotate(aim); ctx.fillText('CANNON  ·  '+Math.round(range)+' yd',range*0.42,-10); ctx.restore();
   ctx.restore();
 }
@@ -671,33 +704,57 @@ function drawMinimap(){
 
 // ---------- staging for real screenshots ----------
 // ?shot=title | sail | battle | port | chase  — deterministic scenes through the real game.
+function freshPlayerStats(){
+  // A screenshot stages a fresh game: full hull, starting gold and cargo.
+  player.gold=60; player.score=0; player.sunk=0; player.hull=100;
+  player.morale=80; player.crew=12; player.cargo={rum:2,sugar:3,spice:0,silk:0}; player.cooldown=0;
+}
 function stageShot(name){
-  if(name==='title')return;
+  // Re-runnable: clear the old scene so a re-stage never duplicates ships.
+  enemies=[]; balls=[]; particles=[]; splashes=[]; smokes=[]; barrels=[]; seedBarrels();
+  if(name==='title'){
+    // Cover: the game world alive behind the title — our ship under full
+    // sail bottom-right, an enemy sail top-right, Port Gull at the left.
+    camX=120; camY=0; time=2.5;
+    player.x=980; player.y=560; player.angle=-0.7; player.sail=3; player.speed=5;
+    spawnEnemy(1150,280,'sloop');
+    spawnEnemy(200,600,'raider');
+    barrels.push({x:820,y:640,ph:1}); barrels.push({x:760,y:150,ph:4});
+    return;
+  }
   startGame();
   if(name==='sail'){
-    // Off Turtle Cay: the port top-right, a palm isle below, an enemy ahead
-    player.x=1900; player.y=700; player.angle=-0.7; player.sail=3; player.speed=5;
-    spawnEnemy(2250,500); aimLocked=true; player.aimAngle=Math.atan2(500-player.y,2250-player.x);
+    // Off Turtle Cay: the port top-right, a palm isle below, two foes in open water
+    freshPlayerStats();
+    player.x=1900; player.y=660; player.angle=-0.7; player.sail=3; player.speed=5;
+    spawnEnemy(2200,735,'sloop'); aimLocked=true; player.aimAngle=Math.atan2(735-player.y,2200-player.x);
+    spawnEnemy(2380,860,'raider');
     barrels.push({x:2050,y:850,ph:0}); barrels.push({x:1700,y:900,ph:3});
     toast('Fair wind — Turtle Cay abeam, an enemy sail ahead.');
   }else if(name==='battle'){
     // Fought off Port Gull: the harbour, its palms and a rock all in frame
-    player.x=520; player.y=520; player.angle=-0.6; player.sail=3; player.speed=5.2; player.cooldown=0;
+    freshPlayerStats();
+    player.x=520; player.y=480; player.angle=-0.6; player.sail=3; player.speed=5.2; player.cooldown=0;
     const g=spawnEnemy(860,360,'galleon'); g.hull=25;
-    const e=spawnEnemy(1000,640,'sloop'); e.hull=48;
+    const e=spawnEnemy(1010,560,'sloop'); e.hull=48;
+    const r=spawnEnemy(770,250,'raider'); r.hull=30;
     aimLocked=true; player.aimAngle=Math.atan2(g.y-player.y,g.x-player.x);
     spawnBall(player.x+Math.cos(player.aimAngle)*120,player.y+Math.sin(player.aimAngle)*120,player.aimAngle,420,'player');
     spawnBall(player.x+Math.cos(player.aimAngle)*180,player.y+Math.sin(player.aimAngle)*180,player.aimAngle,420,'player');
+    spawnBall(player.x+Math.cos(player.aimAngle)*240,player.y+Math.sin(player.aimAngle)*240,player.aimAngle+0.05,420,'player');
     smokes.push({x:player.x+Math.cos(player.aimAngle)*46,y:player.y+Math.sin(player.aimAngle)*46,r:10,life:1.4,vx:10,vy:-6});
     smokes.push({x:g.x,y:g.y-10,r:9,life:1.3,vx:-4,vy:-12});
+    splashes.push({x:820,y:400,life:0.9});
     addParticles(820,400,10,'#ffb84d');
-    barrels.push({x:760,y:700,ph:1});
+    barrels.push({x:760,y:700,ph:1}); barrels.push({x:350,y:720,ph:6}); barrels.push({x:1150,y:700,ph:0});
     toast('⚠️ Galleon ahead — aim with the mouse, fire with Space / click.');
   }else if(name==='port'){
-    player.x=340; player.y=380; player.angle=0.4; player.sail=0; player.speed=0;
+    // Docked at Port Gull: our ship visible left of the trade panel, foes at large
+    player.x=230; player.y=540; player.angle=0.9; player.sail=0; player.speed=0;
     player.gold=214; player.cargo={rum:4,sugar:6,spice:2,silk:1};
-    spawnEnemy(1050,600);
-    barrels.push({x:700,y:650,ph:2});
+    spawnEnemy(1000,420,'sloop');
+    spawnEnemy(1150,560,'raider');
+    barrels.push({x:960,y:620,ph:2}); barrels.push({x:900,y:220,ph:5});
     dockedPort=PORTS[0]; state='port'; renderPort(); $('port').classList.remove('hidden');
     $('port-msg').textContent='Welcome to Port Gull — rum is cheap here, spice sells well in Turtle Cay.';
   }else if(name==='chase'){

@@ -59,7 +59,7 @@ button:disabled { opacity: .45; cursor: default; }
 #port-msg { margin-top: 10px; min-height: 18px; color: #9fe8b0; font-size: 14px; }
 
 #title { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(ellipse at 50% 30%, rgba(10,60,86,.25), rgba(3,20,32,.88)); }
+  background: radial-gradient(ellipse at 50% 30%, rgba(10,60,86,.16), rgba(3,20,32,.58)); }
 .title-inner { text-align: center; max-width: 680px; padding: 24px; }
 .title-kicker { letter-spacing: 4px; font-size: 13px; color: #9fc6d4; }
 #title h1 { font-size: 84px; letter-spacing: 10px; color: #ffd97a; text-shadow: 0 4px 0 #7a4a12, 0 10px 30px #000; margin: 8px 0; }
