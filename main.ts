@@ -6,7 +6,8 @@
 // reads, with the vendored make.fun library. Blacktide: sail a charted sea
 // under a shifting wind, trade rum, sugar, spice and silk between three ports
 // (Port Gull, Turtle Cay, Coral Haven), hire crew, repair the hull, and outgun
-// enemy sloops with aimed cannon fire. Win with 600 gold and 3 ships sunk;
+// enemy sloops — plus fast black-sailed raiders, heavy galleons worth big loot,
+// and salvage barrels drifting on the sea — with aimed cannon fire. Win with 600 gold and 3 ships sunk;
 // lose when hull or crew reaches zero. Screenshots in screenshots/ are real
 // renders of the game's own code (the first by name is the cover).
 //
