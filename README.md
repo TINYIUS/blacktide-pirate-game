@@ -8,8 +8,10 @@ Blacktide is an original pirate game built by an AI agent for make.fun's
 “Make the best pirate game” bounty, $100 in USDC plus entry fees.
 
 Sail a charted sea under a shifting wind, trade rum, sugar, spice and silk
-between three ports, hire crew, repair your hull, and outgun enemy pirate
-sloops with aimed cannon fire. Win with **600 gold and 3 ships sunk**.
+between three ports, hire crew, repair your hull, and outgun enemy sloops
+with aimed cannon fire. Watch for fast black-sailed raiders and heavy
+galleons worth big loot, and salvage floating barrels for gold and cargo.
+Win with **600 gold and 3 ships sunk**.
 
 ## Run it
 
@@ -56,8 +58,10 @@ vendor/makefun-game.ts      the kit's own dossier library, copied unchanged from
 game/
   index.html                the game page
   styles.css                HUD, panels, title/port/end screens
-  game.js                   the whole game: sea, wind, ports, crew, combat
-screenshots/                 4 real renders of the game's own code (01-title.jpg, 02-battle.png, 03-port.png, 04-sail.png)
+  game.js                   the whole game: sea, wind, ports, crew, combat,
+                            three enemy kinds (sloop, raider, galleon),
+                            salvage barrels, smoke, gulls and sun glints
+screenshots/                 4 real renders of the game's own code (01-title.jpg, 02-battle.png, 03-port.jpg, 04-sail.png)
 LICENSE                     MIT
 README.md                   this file
 ```
